@@ -13,6 +13,7 @@ import { confirmDialog, alertMessage } from '../utils/confirm';
 import { useResponsive } from '../hooks/useResponsive';
 import { spacing, radius, font, CURRENCY } from '../theme/theme';
 import LogoSpinner from '../components/LogoSpinner';
+import { NON_DISH_NAMES } from '../utils/dishes';
 
 const ALL_PEOPLE_ID = '__all__';
 
@@ -142,7 +143,6 @@ export default function HistoryScreen({ navigation }) {
     // Historic item names differ in casing (e.g. "Кутия" vs "кутия") depending
     // on how the dish was typed at order time — normalize so they rank as one.
     // "Кутия" and bread slices are packaging/sides, not dishes, so they're excluded here.
-    const NON_DISH_NAMES = new Set(['кутия', 'хляб филия', 'филия хляб']);
     const dishQty = {};
     const dishVariants = {};
     rangedOrders.forEach((o) => {
@@ -221,7 +221,6 @@ export default function HistoryScreen({ navigation }) {
 
   // Per-day dish breakdown + top-dish ranking for the selected person.
   const personCharts = useMemo(() => {
-    const NON_DISH_NAMES = new Set(['кутия', 'хляб филия', 'филия хляб']);
     const byDate = new Map();
     const dishQty = {};
     const dishVariants = {};

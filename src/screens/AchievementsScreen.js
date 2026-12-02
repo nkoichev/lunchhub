@@ -8,6 +8,7 @@ import { loadFunData, computeUserStats } from '../services/funStatsService';
 import Avatar from '../components/Avatar';
 import LogoSpinner from '../components/LogoSpinner';
 import PopPressable from '../components/PopPressable';
+import BadgeCatalogModal from '../components/BadgeCatalogModal';
 import { tapHaptic } from '../utils/haptics';
 import { spacing, radius, font } from '../theme/theme';
 
@@ -19,6 +20,7 @@ export default function AchievementsScreen({ navigation }) {
   const [data, setData] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [openBadge, setOpenBadge] = useState(null);
+  const [catalogOpen, setCatalogOpen] = useState(false);
 
   const load = useCallback(async (force = false) => {
     try {
@@ -46,6 +48,16 @@ export default function AchievementsScreen({ navigation }) {
       })
       .sort((a, b) => b.st.earnedCount - a.st.earnedCount || b.st.orderDays - a.st.orderDays);
   }, [data]);
+
+  const holders = useMemo(() => {
+    const out = {};
+    team.forEach((t) => t.st.badges.forEach((b) => b.earned && (out[b.id] = (out[b.id] ?? 0) + 1)));
+    return out;
+  }, [team]);
+  const myEarnedIds = useMemo(
+    () => new Set((mine?.badges ?? []).filter((b) => b.earned).map((b) => b.id)),
+    [mine]
+  );
 
   if (!mine) {
     return (
@@ -116,7 +128,19 @@ export default function AchievementsScreen({ navigation }) {
           ))}
         </View>
 
-        <Text style={styles.sectionTitle}>🏅 Значки</Text>
+        <View style={styles.sectionHead}>
+          <Text style={[styles.sectionTitle, styles.sectionTitleInline]}>🏅 Значки</Text>
+          <TouchableOpacity
+            onPress={() => {
+              tapHaptic();
+              setCatalogOpen(true);
+            }}
+            style={styles.catalogBtn}
+            hitSlop={8}
+          >
+            <Text style={styles.catalogBtnText}>📖 Всички значки</Text>
+          </TouchableOpacity>
+        </View>
         {isWide ? (
           <View style={styles.gridWide}>
             {mine.badges.map((b) => (
@@ -218,6 +242,13 @@ export default function AchievementsScreen({ navigation }) {
           );
         })}
       </View>
+      <BadgeCatalogModal
+        visible={catalogOpen}
+        onClose={() => setCatalogOpen(false)}
+        earnedIds={myEarnedIds}
+        holders={holders}
+        teamSize={team.length}
+      />
     </ScrollView>
   );
 }
@@ -259,6 +290,22 @@ const makeStyles = (colors) =>
       marginTop: spacing.xl,
       marginBottom: spacing.md,
     },
+    sectionHead: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginTop: spacing.xl,
+      marginBottom: spacing.md,
+    },
+    sectionTitleInline: { marginTop: 0, marginBottom: 0 },
+    catalogBtn: {
+      paddingHorizontal: spacing.md,
+      paddingVertical: 6,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.primary,
+    },
+    catalogBtnText: { color: colors.primary, fontWeight: font.semibold, fontSize: font.sm },
     wrappedRow: { flexDirection: 'row', gap: spacing.sm },
     wrappedBtn: {
       alignItems: 'center',

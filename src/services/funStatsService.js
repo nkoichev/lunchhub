@@ -6,6 +6,7 @@
 import { supabase, isSupabaseConfigured } from '../config/supabase';
 import { fetchAllHistory, todayDateString } from './orderService';
 import { fetchAllSteps } from './stepService';
+import { isNonDish } from '../utils/dishes';
 
 // Rough kcal burned per step for an average adult — good enough for a
 // playful "did your walk cover lunch?" comparison, not for a diet plan.
@@ -143,19 +144,29 @@ function firstLastCounts(orders) {
 
 // ---------- badges ----------
 const BADGES = [
-  { id: 'regular', emoji: '🏅', title: 'Редовен клиент', desc: '50 поръчки', target: 50, value: (s) => s.orderDays },
-  { id: 'soup', emoji: '🥣', title: 'Супермен на супите', desc: '20 супи', target: 20, value: (s) => s.soups },
-  { id: 'explorer', emoji: '🧭', title: 'Изследовател', desc: 'Опитал 30 различни ястия', target: 30, value: (s) => s.distinctDishes },
-  { id: 'sweet', emoji: '🍰', title: 'Сладкоежко', desc: '10 десерта', target: 10, value: (s) => s.desserts },
-  { id: 'early', emoji: '🐦', title: 'Ранно пиле', desc: 'Пръв поръчал 10 пъти', target: 10, value: (s) => s.firstCount },
-  { id: 'lastMinute', emoji: '🐢', title: 'Последна минута', desc: 'Последен поръчал 10 пъти', target: 10, value: (s) => s.lastCount },
-  { id: 'patron', emoji: '💸', title: 'Меценат', desc: 'Платил сметката 10 пъти', target: 10, value: (s) => s.timesPaid },
-  { id: 'critic', emoji: '🧐', title: 'Кулинарен критик', desc: 'Оценил 15 ястия', target: 15, value: (s) => s.ratingsCount },
-  { id: 'reviewer', emoji: '📸', title: 'Фуд блогър', desc: '5 ревюта с текст или снимка', target: 5, value: (s) => s.reviewsCount },
-  { id: 'burn', emoji: '🚶', title: 'Изгори си обяда', desc: '5 дни, в които стъпките покриха калориите от обяда', target: 5, value: (s) => s.burnDays },
-  { id: 'marathon', emoji: '🏃', title: 'Маратонец', desc: 'Ден с 20 000 стъпки', target: 1, value: (s) => s.marathonDays },
-  { id: 'streak', emoji: '🔥', title: 'В серия', desc: '10 работни дни поред с поръчка', target: 10, value: (s) => s.bestOrderStreak },
+  { id: 'regular', emoji: '🏅', title: 'Редовен клиент', desc: '50 поръчки', hint: 'Брои се всеки работен ден, в който си поръчал обяд.', target: 50, value: (s) => s.orderDays },
+  { id: 'soup', emoji: '🥣', title: 'Супермен на супите', desc: '20 супи', hint: 'Всяка супа, чорба, таратор и т.н. в поръчките ти.', target: 20, value: (s) => s.soups },
+  { id: 'explorer', emoji: '🧭', title: 'Изследовател', desc: 'Опитал 30 различни ястия', hint: 'Различни ястия за цялото време (кутия и хляб не се броят).', target: 30, value: (s) => s.distinctDishes },
+  { id: 'sweet', emoji: '🍰', title: 'Сладкоежко', desc: '10 десерта', hint: 'Баклави, торти, палачинки и всякакви други десерти.', target: 10, value: (s) => s.desserts },
+  { id: 'early', emoji: '🐦', title: 'Ранно пиле', desc: 'Пръв поръчал 10 пъти', hint: 'Твоята поръчка е първата за деня (в дни с поне 3 поръчали).', target: 10, value: (s) => s.firstCount },
+  { id: 'lastMinute', emoji: '🐢', title: 'Последна минута', desc: 'Последен поръчал 10 пъти', hint: 'Твоята поръчка е последната за деня (в дни с поне 3 поръчали).', target: 10, value: (s) => s.lastCount },
+  { id: 'patron', emoji: '💸', title: 'Меценат', desc: 'Платил сметката 10 пъти', hint: 'Ти си платил общата сметка за деня.', target: 10, value: (s) => s.timesPaid },
+  { id: 'critic', emoji: '🧐', title: 'Кулинарен критик', desc: 'Оценил 15 ястия', hint: 'Дал си оценка със звезди на ястие.', target: 15, value: (s) => s.ratingsCount },
+  { id: 'reviewer', emoji: '📸', title: 'Фуд блогър', desc: '5 ревюта с текст или снимка', hint: 'Оценка, към която си добавил коментар или снимка.', target: 5, value: (s) => s.reviewsCount },
+  { id: 'burn', emoji: '🚶', title: 'Изгори си обяда', desc: '5 дни, в които стъпките покриха калориите от обяда', hint: 'Калориите, изгорени със стъпките за деня, са поне колкото тези от обяда.', target: 5, value: (s) => s.burnDays },
+  { id: 'marathon', emoji: '🏃', title: 'Маратонец', desc: 'Ден с 20 000 стъпки', hint: 'Поне 20 000 стъпки за един ден.', target: 1, value: (s) => s.marathonDays },
+  { id: 'streak', emoji: '🔥', title: 'В серия', desc: '10 работни дни поред с поръчка', hint: 'Поръчка всеки работен ден, без прекъсване.', target: 10, value: (s) => s.bestOrderStreak },
 ];
+
+// What every badge is and how to get it — for the "all badges" catalog.
+export const BADGE_CATALOG = BADGES.map(({ id, emoji, title, desc, hint, target }) => ({
+  id,
+  emoji,
+  title,
+  desc,
+  hint,
+  target,
+}));
 
 export function computeUserStats(userId, data) {
   const { orders, steps, payers, ratings, caloriesByName } = data;
@@ -167,6 +178,7 @@ export function computeUserStats(userId, data) {
   const kcalByDate = {};
   mine.forEach((o) => {
     (o.items || []).forEach((it) => {
+      if (isNonDish(it.item_name)) return;
       dishSet.add(norm(it.item_name));
       if (isSoup(it.item_name)) soups += it.quantity || 1;
       if (isDessert(it.item_name)) desserts += it.quantity || 1;
@@ -283,7 +295,10 @@ export function computeWrapped(userId, data, period = 'thisMonth') {
   const periodOrders = orders.filter((o) => inRange(o.date));
   const mine = periodOrders.filter((o) => o.userId === userId);
 
+  // Keyed by normalized name so "Кутия"/"кутия"-style casing variants merge;
+  // dishName keeps the first spelling seen for display.
   const dishCount = {};
+  const dishName = {};
   const restCount = {};
   let items = 0;
   let soups = 0;
@@ -293,15 +308,19 @@ export function computeWrapped(userId, data, period = 'thisMonth') {
     restCount[o.restaurantName] = (restCount[o.restaurantName] ?? 0) + 1;
     kcal += orderCalories(o, caloriesByName);
     (o.items || []).forEach((it) => {
+      if (isNonDish(it.item_name)) return;
       const q = it.quantity || 1;
-      dishCount[it.item_name] = (dishCount[it.item_name] ?? 0) + q;
+      const key = norm(it.item_name);
+      dishName[key] = dishName[key] ?? it.item_name.trim();
+      dishCount[key] = (dishCount[key] ?? 0) + q;
       items += q;
       if (isSoup(it.item_name)) soups += q;
       if (isDessert(it.item_name)) desserts += q;
     });
   });
   const top = (obj) => Object.entries(obj).sort((a, b) => b[1] - a[1])[0] ?? [null, 0];
-  const [favDish, favDishCount] = top(dishCount);
+  const [favDishKey, favDishCount] = top(dishCount);
+  const favDish = favDishKey ? dishName[favDishKey] : null;
   const [favRestaurant, favRestaurantCount] = top(restCount);
   const spent = mine.reduce((s, o) => s + o.total, 0);
   const priciest = [...mine].sort((a, b) => b.total - a.total)[0] ?? null;
@@ -312,10 +331,14 @@ export function computeWrapped(userId, data, period = 'thisMonth') {
       .filter((o) => o.userId === userId && o.date < from)
       .flatMap((o) => (o.items || []).map((it) => norm(it.item_name)))
   );
-  const newDishes = Object.keys(dishCount).filter((n) => !before.has(norm(n))).length;
+  const newDishes = Object.keys(dishCount).filter((n) => !before.has(n)).length;
 
   // Food twin: who ordered the same dish on the same day as you most often.
-  const myKeys = new Set(mine.flatMap((o) => (o.items || []).map((it) => `${o.date}|${norm(it.item_name)}`)));
+  const myKeys = new Set(
+    mine.flatMap((o) =>
+      (o.items || []).filter((it) => !isNonDish(it.item_name)).map((it) => `${o.date}|${norm(it.item_name)}`)
+    )
+  );
   const twinCount = {};
   periodOrders
     .filter((o) => o.userId !== userId)

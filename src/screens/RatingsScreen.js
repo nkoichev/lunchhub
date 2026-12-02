@@ -14,6 +14,7 @@ import { invalidateFunData } from '../services/funStatsService';
 import { useResponsive } from '../hooks/useResponsive';
 import { spacing, radius, font } from '../theme/theme';
 import LogoSpinner from '../components/LogoSpinner';
+import { isNonDish } from '../utils/dishes';
 
 export default function RatingsScreen() {
   const { user } = useAuth();
@@ -52,7 +53,7 @@ export default function RatingsScreen() {
         .filter((o) => o.restaurant_id === selected.id)
         .forEach((o) =>
           o.items.forEach((it) => {
-            if (!seen.has(it.item_name)) {
+            if (!isNonDish(it.item_name) && !seen.has(it.item_name)) {
               seen.add(it.item_name);
               ordered.push(it.item_name);
             }
