@@ -9,29 +9,11 @@ import { spacing, radius, font } from '../theme/theme';
 const ROW = 58;
 const VISIBLE_ROWS = 3;
 
-// Fair-ish odds: the more times you've already paid, the smaller your
-// chance — weight 1 / (1 + times paid). Nobody ever drops to zero.
-function weightsFor(candidates, payerCounts) {
-  const raw = candidates.map((c) => 1 / (1 + (payerCounts[c.userId] ?? 0)));
-  const sum = raw.reduce((s, w) => s + w, 0) || 1;
-  return raw.map((w) => w / sum);
-}
-
-function pickWeighted(weights) {
-  let r = Math.random();
-  for (let i = 0; i < weights.length; i++) {
-    r -= weights[i];
-    if (r <= 0) return i;
-  }
-  return weights.length - 1;
-}
-
 // "На кого плащаме днес?" slot machine: a reel of names spins, slows down with a
-// tick on every name, and stops on the (weighted-random) winner.
+// tick on every name, and stops on the (uniformly random) winner.
 export default function PayerRouletteModal({ visible, candidates, payerCounts, onClose, onWinner }) {
   const { colors, shadow } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const weights = useMemo(() => weightsFor(candidates, payerCounts || {}), [candidates, payerCounts]);
   const [reel, setReel] = useState([]);
   const [spinning, setSpinning] = useState(false);
   const [winner, setWinner] = useState(null);
@@ -59,7 +41,8 @@ export default function PayerRouletteModal({ visible, candidates, payerCounts, o
 
   const spin = () => {
     if (spinning || candidates.length < 2) return;
-    const winIdx = pickWeighted(weights);
+    // Equal odds for everyone, regardless of how often they've paid before.
+    const winIdx = Math.floor(Math.random() * candidates.length);
     const win = candidates[winIdx];
     // Random reel of ~8 laps ending on the winner (it lands in the middle
     // row, so one extra name is appended after it). Built backwards from the
@@ -105,7 +88,7 @@ export default function PayerRouletteModal({ visible, candidates, payerCounts, o
         <View style={[styles.sheet, shadow.floating]}>
           <Text style={styles.title}>🎰 Рулетка: кой плаща сметката?</Text>
           <Text style={styles.subtitle}>
-            Който е плащал по-често, има по-малък шанс. Останалите после му връщат парите.
+            Всеки има еднакъв шанс. Останалите после му връщат парите.
           </Text>
 
           <View style={styles.window}>
@@ -131,7 +114,7 @@ export default function PayerRouletteModal({ visible, candidates, payerCounts, o
             <View style={styles.odds}>
               {candidates.map((c, i) => (
                 <Text key={c.userId} style={styles.oddsText}>
-                  {c.name.split(' ')[0]} {Math.round(weights[i] * 100)}%
+                  {c.name.split(' ')[0]} {Math.round(100 / candidates.length)}%
                   {payerCounts?.[c.userId] ? ` · платил ${payerCounts[c.userId]}×` : ''}
                 </Text>
               ))}
