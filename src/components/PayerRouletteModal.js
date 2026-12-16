@@ -60,11 +60,21 @@ export default function PayerRouletteModal({ visible, candidates, payerCounts, o
   const spin = () => {
     if (spinning || candidates.length < 2) return;
     const winIdx = pickWeighted(weights);
-    // ~8 full laps of shuffled names, then the winner — it lands in the
-    // middle row, so one extra name is appended after it.
-    const laps = [];
-    for (let i = 0; i < 8; i++) laps.push(...[...candidates].sort(() => Math.random() - 0.5));
-    const list = [candidates[(winIdx + 1) % candidates.length], ...laps, candidates[winIdx], candidates[(winIdx + 1) % candidates.length]];
+    const win = candidates[winIdx];
+    // Random reel of ~8 laps ending on the winner (it lands in the middle
+    // row, so one extra name is appended after it). Built backwards from the
+    // winner so that no name repeats within any 3-row window (with only two
+    // people they simply alternate).
+    const gap = Math.min(2, candidates.length - 1);
+    const pickAvoiding = (near) => {
+      const ids = near.slice(0, gap).map((c) => c.userId);
+      const pool = candidates.filter((c) => !ids.includes(c.userId));
+      return pool[Math.floor(Math.random() * pool.length)];
+    };
+    const before = [];
+    for (let i = 0; i < candidates.length * 8; i++) before.unshift(pickAvoiding([...before, win]));
+    const after = pickAvoiding([win, before[before.length - 1]]);
+    const list = [...before, win, after];
     const stopIndex = list.length - 2; // the winner
     setReel(list);
     setWinner(null);
